@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自宅警備 収益カウンター (修正版)</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --card-bg: #1a1a1a;
+            --primary: #cba239; /* Gold */
+            --danger: #ff4444;  /* Red */
+            --text-main: #ffffff;
+            --text-sub: #888;
+            --border: #333;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 30px 20px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            border: 1px solid var(--border);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        @keyframes pulse-border {
+            0% { border-color: #333; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+            50% { border-color: #500; box-shadow: 0 0 30px rgba(255,0,0,0.1); }
+            100% { border-color: #333; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        }
+        .card.active-mode {
+            animation: pulse-border 2s infinite;
+        }
+
+        h1 {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 0.9rem;
+            color: var(--text-sub);
+            margin: 0 0 20px 0;
+            letter-spacing: 1px;
+        }
+
+        .form-group { text-align: left; margin-bottom: 15px; }
+        .form-label { font-family: -apple-system, sans-serif; font-size: 0.75rem; color: #666; display: block; margin-bottom: 5px; }
+        input, select {
+            background: #222; border: 1px solid #444; color: #fff; padding: 12px;
+            border-radius: 6px; font-size: 1rem; width: 100%; box-sizing: border-box; outline: none;
+        }
+
+        button.main-btn {
+            background: linear-gradient(45deg, #cba239, #a68b30);
+            color: #000; border: none; padding: 15px; width: 100%; border-radius: 4px;
+            font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 10px;
+            letter-spacing: 2px; text-transform: uppercase;
+        }
+
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        .timer-display {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--text-main);
+            margin: 20px 0;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+            font-feature-settings: "tnum";
+            letter-spacing: 2px;
+        }
+        .timer-label { font-size: 0.7rem; color: #666; display: block; margin-bottom: 5px; }
+
+        .price-container {
+            background: #000;
+            padding: 20px 10px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .price-main {
+            font-size: 3.8rem;
+            font-weight: 800;
+            line-height: 1;
+            font-feature-settings: "tnum";
+            background: linear-gradient(to bottom, #d4af37, #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0px 0px 20px rgba(212, 175, 55, 0.1);
+        }
+        
+        .price-sub {
+            font-size: 0.8rem;
+            color: #555;
+            margin-top: 10px;
+            border-top: 1px dashed #333;
+            padding-top: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .diff-display {
+            font-size: 1.2rem;
+            color: #4caf50;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .progress-container {
+            height: 4px;
+            background: #333;
+            width: 100%;
+            margin-top: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--danger);
+            width: 0%;
+            box-shadow: 0 0 10px var(--danger);
+            transition: width 0.1s linear;
+        }
+
+        .mode-toggle {
+            display: flex; gap: 10px; margin-bottom: 20px;
+        }
+        .toggle-item {
+            flex: 1; background: #222; padding: 10px; border: 1px solid #333;
+            border-radius: 6px; font-size: 0.8rem; cursor: pointer; color: #666;
+            transition: 0.2s;
+        }
+        .toggle-item.active {
+            border-color: var(--primary); color: var(--primary); background: rgba(203,162,57,0.1);
+        }
+
+        .footer-link {
+            font-family: sans-serif; font-size: 0.75rem; color: #444; 
+            text-decoration: underline; cursor: pointer; margin-top: 30px; display: block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="screen-entry" class="card screen active">
+        <h1>TARGET CONFIGURATION</h1>
+        
+        <div class="form-group">
+            <label class="form-label">MONTHLY RENT (家賃)</label>
+            <input type="number" id="entry-rent" value="45000">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">STORE & SEAT (店舗・座席)</label>
+            <select id="entry-store">
+                <option value="shimonoseki_booth">下関綾羅木 - ブース席 (標準)</option>
+                <option value="shimonoseki_private">下関綾羅木 - 鍵付完全個室</option>
+                <option value="shinjuku_private">新宿駅西口 - 鍵付完全個室 (高額)</option>
+            </select>
+        </div>
+
+        <div class="mode-toggle">
+            <div class="toggle-item active" id="btn-student" onclick="toggleOption('student')">
+                🎓 学割 (20%)
+            </div>
+            <div class="toggle-item" id="btn-weekend" onclick="toggleOption('weekend')">
+                📅 休日料金
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">START TIME (入店時刻)</label>
+            <input type="time" id="entry-time" step="1">
+        </div>
+
+        <button class="main-btn" onclick="startSession()">START MISSION</button>
+    </div>
+
+    <div id="screen-dashboard" class="card screen active-mode">
+        
+        <div>
+            <span class="timer-label">ELAPSED TIME (経過時間)</span>
+            <div class="timer-display" id="timer-val">00:00:00</div>
+        </div>
+
+        <div class="price-container">
+            <span class="timer-label" style="margin-bottom:0">ESTIMATED COST (回避額)</span>
+            <div class="price-main">¥<span id="price-smooth">0</span></div>
+            
+            <div class="price-sub">
+                <span>確定請求額: ¥<span id="price-discrete">0</span></span>
+                <span id="price-next-info">Next update...</span>
+            </div>
+        </div>
+
+        <div class="diff-display">
+            PROFIT: +<span id="profit-val">0</span>円
+        </div>
+        
+        <div style="text-align:left; margin-top:20px; font-size:0.7rem; color:#666; display:flex; justify-content:space-between;">
+            <span>NEXT TIER</span>
+            <span id="next-tier-msg">Loading...</span>
+        </div>
+        <div class="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <a class="footer-link" onclick="stopSession()">ABORT (設定に戻る)</a>
+    </div>
+
+</div>
+
+<script>
+    // --- データ定義 ---
+    const PRICING = {
+        // 下関綾羅木店
+        shimonoseki_booth: {
+            weekendAdd: 220,
+            base30: 310, ext10: 110,
+            packs: [
+                {m: 180, p: 1150}, {m: 360, p: 1760}, {m: 540, p: 2310},
+                {m: 720, p: 2750}, {m: 900, p: 3410}, {m: 1080, p: 4070},
+                {m: 1260, p: 4510}, {m: 1440, p: 4730}
+            ]
+        },
+        shimonoseki_private: {
+            weekendAdd: 220,
+            base30: 380, ext10: 130,
+            packs: [
+                {m: 180, p: 1420}, {m: 360, p: 2110}, {m: 540, p: 2770},
+                {m: 720, p: 3300}, {m: 900, p: 4100}, {m: 1080, p: 4880},
+                {m: 1260, p: 5390}, {m: 1440, p: 5680}
+            ]
+        },
+        // 新宿駅西口店 (画像より)
+        shinjuku_private: {
+            weekendAdd: 440,
+            base30: 470, ext10: 150,
+            packs: [
+                {m: 180, p: 1680}, {m: 360, p: 2700}, {m: 540, p: 4130},
+                {m: 720, p: 5170}, {m: 900, p: 5980}, {m: 1080, p: 6150},
+                {m: 1260, p: 6600}, {m: 1440, p: 7020}
+            ]
+        }
+    };
+
+    let config = { rent: 45000, start: null, storeKey: 'shimonoseki_booth', student: true, weekend: false };
+    let timerId = null;
+
+    window.onload = () => {
+        const now = new Date();
+        document.getElementById('entry-time').value = now.toTimeString().split(' ')[0].substring(0,5);
+        // 週末自動判定
+        const day = now.getDay();
+        const h = now.getHours();
+        if(day === 0 || day === 6 || (day === 5 && h >= 18)) {
+            toggleOption('weekend', true);
+        }
+    };
+
+    function toggleOption(key, forceVal) {
+        if(forceVal !== undefined) config[key] = forceVal;
+        else config[key] = !config[key];
+        const btn = document.getElementById(key === 'student' ? 'btn-student' : 'btn-weekend');
+        if(config[key]) btn.classList.add('active'); else btn.classList.remove('active');
+    }
+
+    function startSession() {
+        config.rent = parseInt(document.getElementById('entry-rent').value);
+        config.storeKey = document.getElementById('entry-store').value;
+        
+        const tStr = document.getElementById('entry-time').value;
+        const now = new Date();
+        const parts = tStr.split(':').map(Number);
+        config.start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parts[0], parts[1], parts[2]||0);
+        if(config.start > now) config.start.setDate(config.start.getDate() - 1);
+
+        document.getElementById('screen-entry').classList.remove('active');
+        document.getElementById('screen-dashboard').classList.add('active');
+
+        if(timerId) clearInterval(timerId);
+        timerId = setInterval(tick, 50);
+        tick();
+    }
+
+    function stopSession() {
+        clearInterval(timerId);
+        document.getElementById('screen-dashboard').classList.remove('active');
+        document.getElementById('screen-entry').classList.add('active');
+    }
+
+    function tick() {
+        const now = new Date();
+        const diffMs = now - config.start;
+        const totalSec = Math.floor(diffMs / 1000);
+        
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        document.getElementById('timer-val').innerText = 
+            `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+        const data = PRICING[config.storeKey];
+        const wAdd = config.weekend ? data.weekendAdd : 0;
+        const totalMin = diffMs / 60000;
+
+        const discretePrice = calcPriceAt(totalMin, data, wAdd).price;
+        const smoothPrice = calcSmoothPrice(totalMin, data, wAdd);
+
+        const finalDiscrete = config.student ? Math.floor(discretePrice * 0.8) : discretePrice;
+        const finalSmooth = config.student ? Math.floor(smoothPrice * 0.8) : Math.floor(smoothPrice);
+
+        document.getElementById('price-discrete').innerText = finalDiscrete.toLocaleString();
+        document.getElementById('price-smooth').innerText = finalSmooth.toLocaleString();
+
+        const rentPerSec = config.rent / (30 * 24 * 3600);
+        const homeCost = rentPerSec * totalSec;
+        const profit = finalSmooth - homeCost;
+        document.getElementById('profit-val').innerText = Math.floor(profit).toLocaleString();
+
+        updateProgress(totalMin, data, wAdd);
+    }
+
+    function calcPriceAt(m, data, wAdd) {
+        let normal = data.base30;
+        if(m > 30) {
+            const extUnits = Math.ceil((m - 30) / 10);
+            normal += extUnits * data.ext10;
+        }
+        let best = normal;
+        let plan = "通常";
+        for(let pk of data.packs) {
+            let pkPrice = pk.p + wAdd;
+            if(pkPrice < best) { best = pkPrice; plan = "パック"; }
+        }
+        return { price: best, plan: plan };
+    }
+
+    function calcSmoothPrice(m, data, wAdd) {
+        if(m < 30) return data.base30 * (m / 30);
+        let prevTime = Math.floor((m - 30) / 10) * 10 + 30;
+        let nextTime = prevTime + 10;
+        let p1 = calcPriceAt(prevTime, data, wAdd).price;
+        let p2 = calcPriceAt(nextTime, data, wAdd).price;
+        if (p1 === p2) return p1;
+        let ratio = (m - prevTime) / (nextTime - prevTime);
+        return p1 + (p2 - p1) * ratio;
+    }
+
+    function updateProgress(m, data, wAdd) {
+        let next10 = Math.ceil(m/10)*10;
+        if(next10 === Math.ceil(m)) next10 += 10;
+        let nextPack = 9999;
+        for(let pk of data.packs) { if(pk.m > m) { nextPack = pk.m; break; } }
+        let target = Math.min(next10, nextPack);
+        
+        let remainMin = target - m;
+        let remainSec = Math.floor(remainMin * 60);
+        let duration = 10;
+        if(target === nextPack && (nextPack % 10 !== 0)) duration = nextPack - (Math.floor(m/10)*10);
+        let progress = 100 - ((remainMin / duration) * 100);
+        
+        document.getElementById('progress-bar').style.width = `${Math.min(100, Math.max(0, progress))}%`;
+        
+        let currentP = calcPriceAt(m, data, wAdd).price;
+        let nextP = calcPriceAt(target + 0.1, data, wAdd).price;
+        if(config.student) { currentP=Math.floor(currentP*0.8); nextP=Math.floor(nextP*0.8); }
+
+        const elMsg = document.getElementById('next-tier-msg');
+        const elSub = document.getElementById('price-next-info');
+
+        if(nextP > currentP) {
+            let diff = nextP - currentP;
+            elMsg.innerText = `NEXT PRICE UP IN ${remainSec}s`;
+            elMsg.style.color = '#ff4444';
+            elSub.innerText = `あと${remainSec}秒で +${diff}円`;
+            document.querySelector('.progress-bar').style.background = '#ff4444';
+        } else {
+            elMsg.innerText = `SAFE ZONE (PACK APPLIED)`;
+            elMsg.style.color = '#4caf50';
+            elSub.innerText = `パック適用中 (価格維持)`;
+            document.querySelector('.progress-bar').style.background = '#4caf50';
+        }
+    }
+</script>
+</body>
+</html>
